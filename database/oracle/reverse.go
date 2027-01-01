@@ -198,13 +198,20 @@ func (o *Oracle) GetOracleSchemaTablePrimaryKey(schemaName string, tableName str
 	// enable the primary key: alter table tableName enable primary key;
 	// primary key status Disabled will not do primary key processing
 	querySQL := fmt.Sprintf(`select cu.constraint_name,
-       LISTAGG(cu.column_name, ',') WITHIN GROUP(ORDER BY cu.POSITION) AS COLUMN_LIST
-  from dba_cons_columns cu, dba_constraints au
- where cu.constraint_name = au.constraint_name
-   and au.constraint_type = 'P'
-   and au.STATUS = 'ENABLED'
+       LISTAGG(cu.column_name, ',') WITHIN GROUP(ORDER BY NVL(ic.column_position, cu.POSITION)) AS COLUMN_LIST
+  from dba_cons_columns cu
+  join dba_constraints au
+    on cu.constraint_name = au.constraint_name
    and cu.owner = au.owner
    and cu.table_name = au.table_name
+  left join dba_ind_columns ic
+    on ic.index_owner = NVL(au.index_owner, au.owner)
+   and ic.index_name = au.index_name
+   and ic.table_owner = au.owner
+   and ic.table_name = au.table_name
+   and ic.column_name = cu.column_name
+ where au.constraint_type = 'P'
+   and au.STATUS = 'ENABLED'
    and upper(au.table_name) = upper('%s')
    and upper(cu.owner) = upper('%s')
  group by cu.constraint_name`,
